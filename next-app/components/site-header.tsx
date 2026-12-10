@@ -328,6 +328,7 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
         className={menuOpen ? "mobile-nav is-open" : "mobile-nav"}
         hidden={!menuOpen}
       >
+        <p className="mobile-nav-heading">Pages</p>
         <ul className="mobile-nav-links">
           {NAV_ITEMS.map((item) =>
             item.groups ? (
@@ -347,7 +348,7 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
                     }
                   >
                     <span>{item.label}</span>
-                    <span className="mobile-nav-plus" aria-hidden="true" />
+                    <Chevron />
                   </summary>
                   <div className="mobile-nav-sub">
                     {item.groups.map((group) => (
@@ -377,10 +378,7 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
                       className="mobile-nav-sublink mobile-nav-all"
                       onClick={closeMenu}
                     >
-                      View all {item.label.toLowerCase()}
-                      <span className="mobile-nav-arrow" aria-hidden="true">
-                        →
-                      </span>
+                      View all {item.label.toLowerCase()} →
                     </Link>
                   </div>
                 </details>
@@ -398,27 +396,24 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
                   onClick={closeMenu}
                 >
                   <span>{item.label}</span>
-                  <span className="mobile-nav-arrow" aria-hidden="true">
-                    →
-                  </span>
                 </Link>
               </li>
             )
           )}
         </ul>
 
-        {/* Pinned to the bottom of the menu so it is always in reach. */}
         <div className="mobile-nav-actions">
+          <p className="mobile-nav-heading">Get in touch</p>
           <Link
             href={REFERRAL.href}
-            className="nav-btn mobile-nav-btn-solid"
+            className="nav-btn nav-btn-solid"
             onClick={closeMenu}
           >
             {REFERRAL.label}
           </Link>
           <Link
             href={CONTACT.href}
-            className="nav-btn mobile-nav-btn-outline"
+            className="nav-btn nav-btn-ghost"
             onClick={closeMenu}
           >
             {CONTACT.label}

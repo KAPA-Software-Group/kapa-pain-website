@@ -76,24 +76,26 @@ export default function RootLayout({
       lang="en"
       className={`${dmSans.variable} ${spectral.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
     >
-      <Script
-        async
-        strategy="beforeInteractive"
-        src="https://www.googletagmanager.com/gtag/js?id=G-RSJ8V9EVF7"
-      />
-      <Script id="google-tag" strategy="beforeInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-
-          gtag('config', 'G-RSJ8V9EVF7');
-        `}
-      </Script>
       <body className="antialiased">
         <RouteTransition />
         {children}
         <ScrollHint />
+        {/* Google Analytics. Loaded inside <body> after the page is
+            interactive: a <script> directly inside <html> is invalid and
+            caused a hydration error. */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-RSJ8V9EVF7"
+          strategy="afterInteractive"
+        />
+        <Script id="google-tag" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+
+            gtag('config', 'G-RSJ8V9EVF7');
+          `}
+        </Script>
       </body>
     </html>
   )
