@@ -260,36 +260,6 @@ const referralsPageStyles = `
     gap: 16px;
   }
 
-  .referral-direct-link {
-    justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 13px 22px;
-    border: 1px solid rgba(118, 83, 61, 0.32);
-    border-radius: 6px;
-    background: var(--charcoal);
-    color: var(--vanilla);
-    font-family: var(--f-sans);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    text-decoration: none;
-  }
-
-  .referral-embed-loading {
-    border: 1px solid rgba(159, 118, 87, 0.24);
-    border-radius: 8px;
-    background: rgba(246, 239, 227, 0.78);
-    padding: 16px 18px;
-    font-family: var(--f-sans);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.65;
-    color: var(--mahogany);
-  }
-
   .referral-embed-frame {
     min-height: 1040px;
     width: 100%;

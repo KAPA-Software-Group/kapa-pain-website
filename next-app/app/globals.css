@@ -7414,8 +7414,7 @@ main.page-shell :is(
     .contact-info-fineprint,
     .contact-form-note,
     .referral-security-note,
-    .loc-page-coords,
-    .referral-embed-loading
+    .loc-page-coords
   ):not(#_) {
   font-size: 15px;
   font-weight: 400;
@@ -7430,8 +7429,7 @@ main.page-shell :is(
     .btn-primary,
     .btn-ghost,
     .contact-submit,
-    .loc-page-map-link,
-    .referral-direct-link
+    .loc-page-map-link
   ):not(#_) {
   display: inline-flex;
   align-items: center;
