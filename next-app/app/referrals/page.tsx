@@ -48,14 +48,14 @@ const referralsPageStyles = `
   .referrals-intro-grid {
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    gap: clamp(36px, 6vw, 76px);
+    gap: clamp(36px, calc(6 * var(--u-vw)), 76px);
     align-items: start;
   }
 
   .referrals-intro-panel {
     display: grid;
     gap: 26px;
-    padding: clamp(26px, 4vw, 40px);
+    padding: clamp(26px, calc(4 * var(--u-vw)), 40px);
     border: 1px solid var(--hairline);
     border-radius: 8px;
     background: rgba(246, 239, 227, 0.78);
@@ -136,7 +136,7 @@ const referralsPageStyles = `
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
-    margin: clamp(44px, 6vw, 72px) 0 0;
+    margin: clamp(44px, calc(6 * var(--u-vw)), 72px) 0 0;
     padding: 0;
     list-style: none;
     border: 1px solid var(--hairline);
@@ -149,7 +149,7 @@ const referralsPageStyles = `
     display: grid;
     gap: 22px;
     min-height: 280px;
-    padding: clamp(28px, 4vw, 42px);
+    padding: clamp(28px, calc(4 * var(--u-vw)), 42px);
     border-right: 1px solid var(--hairline);
   }
 
@@ -210,7 +210,7 @@ const referralsPageStyles = `
 
   .referral-form-context,
   .referral-form-panel {
-    padding: clamp(30px, 5vw, 56px);
+    padding: clamp(30px, calc(5 * var(--u-vw)), 56px);
   }
 
   .referral-form-context {
@@ -252,7 +252,7 @@ const referralsPageStyles = `
   }
 
   .referrals-form-first-section .referral-form-panel {
-    padding: clamp(18px, 3vw, 34px);
+    padding: clamp(18px, calc(3 * var(--u-vw)), 34px);
   }
 
   .referral-embed {
@@ -298,7 +298,7 @@ const referralsPageStyles = `
     border: 1px solid rgba(62, 57, 51, 0.12);
     border-radius: 8px;
     background: rgba(255, 252, 247, 0.62);
-    padding: clamp(18px, 3vw, 40px);
+    padding: clamp(18px, calc(3 * var(--u-vw)), 40px);
     box-shadow: 0 14px 36px rgba(31, 29, 26, 0.05);
     pointer-events: auto;
   }

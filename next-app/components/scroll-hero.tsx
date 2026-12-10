@@ -2,10 +2,17 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import { preload } from "react-dom"
+import { createFrameScrubber } from "@/lib/frame-scrubber"
 
-const FRAME_COUNT = 149
-const FRAME_PATH = (i: number) =>
-  `/media/scroll-hero-frames/f${String(i).padStart(3, "0")}.webp`
+const FRAME_COUNT = 197
+// AVIF keeps the sky detail at about half the size of WebP; WebP is the
+// fallback for browsers that cannot decode it.
+const FRAME_PATH = (i: number, ext: "avif" | "webp" = "avif") =>
+  `/media/hero-sunset-frames/f${String(i).padStart(3, "0")}.${ext}`
+const FRAME_WIDTH = 1280
+const FRAME_HEIGHT = 720
+const SCRUB_LERP = 0.3
 
 const CLOUD_FADE_START = 0.42
 const CLOUD_FADE_END = 0.58
@@ -24,166 +31,153 @@ function smoothstep(a: number, b: number, x: number) {
 }
 
 export function ScrollHero({ className = "" }: ScrollHeroProps) {
+  // Fetch the opening frame with the page itself so the hero never shows
+  // an empty box while the script and the rest of the frames load.
+  preload(FRAME_PATH(1, "avif"), {
+    as: "image",
+    type: "image/avif",
+    fetchPriority: "high",
+  })
   const containerRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const overlayARef = useRef<HTMLDivElement | null>(null)
   const overlayBRef = useRef<HTMLDivElement | null>(null)
-  const framesRef = useRef<(HTMLImageElement | undefined)[]>([])
   const targetRef = useRef(0)
   const currentRef = useRef(0)
-  const drawnIndexRef = useRef(-1)
   const rafRef = useRef<number | null>(null)
   const [mounted, setMounted] = useState(false)
   const [introIn, setIntroIn] = useState(false)
 
   useEffect(() => {
+    const container = containerRef.current
+    const canvas = canvasRef.current
+    if (!container || !canvas) return
+
     let disposed = false
-    const imgs: (HTMLImageElement | undefined)[] = Array.from(
-      { length: FRAME_COUNT },
-      () => undefined
-    )
-    framesRef.current = imgs
+    let inView = true
+    let lastCloud = -1
 
-    const loadFrame = (idx: number, priority: "high" | "low" = "low") => {
-      if (idx < 0 || idx >= FRAME_COUNT) return
-      if (imgs[idx]) return
+    // Phones and data-saver connections get a lighter sequence.
+    const mobile = window.matchMedia("(max-width: 768px)").matches
+    const saveData =
+      (navigator as Navigator & { connection?: { saveData?: boolean } })
+        .connection?.saveData === true
+    const stride = saveData ? 4 : mobile ? 2 : 1
+    const frameNumbers: number[] = []
+    for (let i = 0; i < FRAME_COUNT; i += stride) frameNumbers.push(i + 1)
+    if ((FRAME_COUNT - 1) % stride !== 0) frameNumbers.push(FRAME_COUNT)
+    const urls = frameNumbers.map((n) => FRAME_PATH(n, "avif"))
+    const fallbackUrls = frameNumbers.map((n) => FRAME_PATH(n, "webp"))
 
-      const img = new Image()
-      img.decoding = "async"
-      img.fetchPriority = priority
-      img.onload = () => {
+    const scrubber = createFrameScrubber({
+      canvas,
+      urls,
+      fallbackUrls,
+      sourceWidth: FRAME_WIDTH,
+      maxCanvasWidth: 2560,
+      sourceHeight: FRAME_HEIGHT,
+      anchorEvery: mobile ? 6 : 8,
+      windowRadius: mobile ? 5 : 8,
+      onFirstFrame: () => {
         if (disposed) return
-        if (idx === 0) {
-          drawFrame(0)
-          setMounted(true)
-          requestAnimationFrame(() => setIntroIn(true))
-        } else {
-          const targetIndex = Math.round(targetRef.current * (FRAME_COUNT - 1))
-          if (Math.abs(idx - targetIndex) <= 2) {
-            drawnIndexRef.current = -1
-            wake()
-          }
-        }
-      }
-      img.src = FRAME_PATH(idx + 1)
-      imgs[idx] = img
-    }
-
-    const warmNearbyFrames = (idx: number) => {
-      loadFrame(idx, idx < 4 ? "high" : "low")
-      loadFrame(idx - 1)
-      loadFrame(idx + 1)
-    }
-
-    const drawFrame = (idx: number) => {
-      const canvas = canvasRef.current
-      const img = framesRef.current[idx]
-      warmNearbyFrames(idx)
-      if (!canvas || !img || !img.complete || img.naturalWidth === 0) return
-      if (drawnIndexRef.current === idx) return
-      const ctx = canvas.getContext("2d", { alpha: false })
-      if (!ctx) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const cw = canvas.clientWidth
-      const ch = canvas.clientHeight
-      const targetW = Math.round(cw * dpr)
-      const targetH = Math.round(ch * dpr)
-      if (canvas.width !== targetW) canvas.width = targetW
-      if (canvas.height !== targetH) canvas.height = targetH
-      const ir = img.naturalWidth / img.naturalHeight
-      const cr = targetW / targetH
-      let dw = targetW
-      let dh = targetH
-      if (ir > cr) dw = targetH * ir
-      else dh = targetW / ir
-      const dx = (targetW - dw) / 2
-      const dy = (targetH - dh) / 2
-      ctx.drawImage(img, dx, dy, dw, dh)
-      drawnIndexRef.current = idx
-    }
+        setMounted(true)
+        requestAnimationFrame(() => setIntroIn(true))
+      },
+    })
+    scrubber.setActive(true)
+    scrubber.start()
 
     const computeProgress = () => {
-      const container = containerRef.current
-      if (!container) return 0
       const rect = container.getBoundingClientRect()
-      const viewport = window.innerHeight
-      // scrub completes 1 viewport before the container's bottom so the last
-      // frame holds while the next section slides up over it (drawer reveal)
-      const scrubLength = rect.height - viewport * 2
+      const scrubLength = rect.height - window.innerHeight
       if (scrubLength <= 0) return 0
       return Math.max(0, Math.min(1, -rect.top / scrubLength))
     }
 
+    // Plain cross-fade between the two headlines; styles are only touched
+    // when the value actually changes.
     const applyOverlays = (p: number) => {
-      const cloud = smoothstep(CLOUD_FADE_START, CLOUD_FADE_END, p)
+      const cloud =
+        Math.round(smoothstep(CLOUD_FADE_START, CLOUD_FADE_END, p) * 200) / 200
+      if (cloud === lastCloud) return
+      lastCloud = cloud
       const a = overlayARef.current
       const b = overlayBRef.current
       if (a) {
         a.style.opacity = String(1 - cloud)
-        a.style.transform = `translateY(${cloud * -32}px)`
         a.style.pointerEvents = cloud > 0.5 ? "none" : "auto"
-        if (cloud < 0.05) a.classList.add("sh-phase-active")
-        else a.classList.remove("sh-phase-active")
+        a.style.visibility = cloud >= 1 ? "hidden" : "visible"
+        a.classList.toggle("sh-phase-active", cloud < 0.05)
       }
       if (b) {
         b.style.opacity = String(cloud)
-        b.style.transform = `translateY(${(1 - cloud) * 32}px)`
         b.style.pointerEvents = cloud > 0.5 ? "auto" : "none"
-        if (cloud > 0.95) b.classList.add("sh-phase-active")
-        else b.classList.remove("sh-phase-active")
+        b.style.visibility = cloud <= 0 ? "hidden" : "visible"
+        b.classList.toggle("sh-phase-active", cloud > 0.95)
       }
     }
 
+    const render = (p: number) => {
+      scrubber.setProgress(p)
+      applyOverlays(p)
+    }
+
     const tick = () => {
-      const lerp = 0.16
-      currentRef.current += (targetRef.current - currentRef.current) * lerp
-      const idx = Math.max(
-        0,
-        Math.min(FRAME_COUNT - 1, Math.round(currentRef.current * (FRAME_COUNT - 1)))
-      )
-      drawFrame(idx)
-      applyOverlays(currentRef.current)
-      if (Math.abs(targetRef.current - currentRef.current) > 0.0005) {
+      rafRef.current = null
+      if (disposed) return
+      const delta = targetRef.current - currentRef.current
+      if (Math.abs(delta) > 0.0005) {
+        currentRef.current += delta * SCRUB_LERP
+        render(currentRef.current)
         rafRef.current = window.requestAnimationFrame(tick)
       } else {
         currentRef.current = targetRef.current
-        applyOverlays(currentRef.current)
-        rafRef.current = null
+        render(currentRef.current)
       }
     }
 
     const wake = () => {
+      if (disposed) return
       targetRef.current = computeProgress()
-      if (rafRef.current === null) rafRef.current = window.requestAnimationFrame(tick)
+      if (lastCloud < 0) {
+        currentRef.current = targetRef.current
+        render(currentRef.current)
+        return
+      }
+      if (rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(tick)
+      }
     }
 
-    const onScroll = () => wake()
+    // Off screen there is nothing to update, so scroll events are ignored.
+    const onScroll = () => {
+      if (inView) wake()
+    }
     const onResize = () => {
-      drawnIndexRef.current = -1
+      scrubber.resize()
       wake()
-    }
-    const onPageShow = () => {
-      drawnIndexRef.current = -1
-      wake()
-      requestAnimationFrame(() => {
-        if (!disposed) wake()
-      })
     }
 
-    loadFrame(0, "high")
+    const viewObserver = new IntersectionObserver((entries) => {
+      inView = entries.some((entry) => entry.isIntersecting)
+      scrubber.setActive(inView)
+      wake()
+    })
+    viewObserver.observe(container)
+
     wake()
     window.addEventListener("scroll", onScroll, { passive: true })
     window.addEventListener("resize", onResize)
-    window.addEventListener("pageshow", onPageShow)
+    window.addEventListener("pageshow", onResize)
     return () => {
       disposed = true
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current)
-      imgs.forEach((img) => {
-        if (img) img.onload = null
-      })
+      rafRef.current = null
+      viewObserver.disconnect()
+      scrubber.destroy()
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onResize)
-      window.removeEventListener("pageshow", onPageShow)
+      window.removeEventListener("pageshow", onResize)
     }
   }, [])
 
@@ -191,9 +185,18 @@ export function ScrollHero({ className = "" }: ScrollHeroProps) {
     <section
       ref={containerRef}
       className={`sh-root relative w-full ${className}`}
-      style={{ height: "600vh", zIndex: 0 }}
+      style={{ height: "calc(400 * var(--u-vh))", zIndex: 0 }}
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#d8cbbb]">
+      <div
+        className="sticky top-0 h-[calc(100*var(--u-vh))] w-full overflow-hidden bg-[#2b1c2c]"
+        style={{
+          // Opening frame as a plain background: visible on first paint,
+          // before any JavaScript runs. The canvas draws over it.
+          backgroundImage: `image-set(url("${FRAME_PATH(1, "avif")}") type("image/avif"), url("${FRAME_PATH(1, "webp")}") type("image/webp"))`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
         <canvas
           ref={canvasRef}
           aria-hidden="true"
@@ -212,30 +215,22 @@ export function ScrollHero({ className = "" }: ScrollHeroProps) {
           ref={overlayARef}
           className={`sh-overlay sh-phase-a ${introIn ? "sh-in" : ""}`}
         >
-          {/* bottom row: oversized headline left, meta column right */}
-          <div className="sh-bottom">
-            <h1 className="sh-headline" aria-label="Where precision meets care.">
-              <span className="sh-line"><span>WHERE</span></span>
-              <span className="sh-line"><span>PRECISION</span></span>
-              <span className="sh-line"><span>MEETS CARE.</span></span>
+          <div className="sh-intro">
+            <h1 className="sh-headline sh-fade-up">
+              Where precision meets care.
             </h1>
-
-            <aside className="sh-meta">
-              <span className="sh-meta-rule sh-fade-up" />
-              <p className="sh-sub sh-fade-up">
-                Evidence-based pain management delivered by a multidisciplinary
-                team of specialists. Covered by OHIP when referred.
-              </p>
-              <div className="sh-actions sh-fade-up">
-                <Link href="/contact-us" className="sh-btn-primary">
-                  Request a Consultation
-                  <span className="sh-arrow" aria-hidden>→</span>
-                </Link>
-                <a href="#specialties" className="sh-btn-ghost">
-                  Our Treatments
-                </a>
-              </div>
-            </aside>
+            <p className="sh-sub sh-fade-up">
+              Evidence-based pain management delivered by a multidisciplinary
+              team of specialists. Covered by OHIP when referred.
+            </p>
+            <div className="sh-actions sh-fade-up">
+              <Link href="/contact-us" className="sh-btn-primary">
+                Request a consultation
+              </Link>
+              <a href="#specialties" className="sh-btn-ghost">
+                Our treatments
+              </a>
+            </div>
           </div>
         </div>
 
@@ -246,29 +241,27 @@ export function ScrollHero({ className = "" }: ScrollHeroProps) {
           style={{ opacity: 0 }}
         >
           <div className="sh-b-center">
-            <p className="sh-b-eyebrow">A MULTIDISCIPLINARY PRACTICE</p>
-            <h2 className="sh-portal-h" aria-label="Pain is complex.">
-              <span className="sh-portal-line"><span>PAIN IS</span></span>
-              <span className="sh-portal-line sh-portal-complex"><span>COMPLEX<span className="sh-dot">.</span></span></span>
+            <p className="sh-b-eyebrow">A multidisciplinary practice</p>
+            <h2 className="sh-portal-h">
+              Pain is complex.
             </h2>
-            <p className="sh-bridge">WE MAKE THE PATH CLEAR.</p>
+            <p className="sh-bridge">We make the path clear.</p>
           </div>
 
-          <div className="sh-b-bottom">
-            <div className="sh-disciplines">
-              {CARE_DISCIPLINES.map((d) => (
-                <span key={d} className="sh-discipline">{d}</span>
-              ))}
-            </div>
-          </div>
+          <ul className="sh-disciplines">
+            {CARE_DISCIPLINES.map((d) => (
+              <li key={d} className="sh-discipline">
+                {d}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
       <style jsx>{`
         :global(:root) {
           --sh-cream: #f6efe3;
-          --sh-cream-soft: rgba(246, 239, 227, 0.78);
-          --sh-clay: #e8b27a;
+          --sh-cream-soft: rgba(246, 239, 227, 0.82);
           --sh-ink: #1a140e;
         }
 
@@ -276,246 +269,131 @@ export function ScrollHero({ className = "" }: ScrollHeroProps) {
           position: absolute;
           inset: 0;
           display: grid;
-          grid-template-rows: 1fr auto;
-          padding: clamp(32px, 4.5vw, 64px) clamp(28px, 5.5vw, 96px);
+          padding: clamp(32px, calc(4.5 * var(--u-vw)), 64px) clamp(24px, calc(5.5 * var(--u-vw)), 96px);
           color: var(--sh-cream);
-          will-change: opacity, transform;
-          transition: opacity 90ms linear;
-        }
-        .sh-headline,
-        .sh-kicker,
-        .sh-index,
-        .sh-headline span,
-        .sh-meta,
-        .sh-sub,
-        .sh-b-center,
-        .sh-b-eyebrow,
-        .sh-portal-h,
-        .sh-portal-h span,
-        .sh-bridge,
-        .sh-b-bottom,
-        .sh-disciplines,
-        .sh-discipline,
-        .sh-body {
-          background: transparent !important;
-          box-shadow: none !important;
-          -webkit-backdrop-filter: none;
-          backdrop-filter: none;
-        }
-        .sh-sub,
-        .sh-kicker,
-        .sh-index,
-        .sh-b-eyebrow,
-        .sh-portal-h,
-        .sh-bridge,
-        .sh-disciplines,
-        .sh-body {
-          text-shadow: none !important;
+          font-family: var(--font-ui), var(--font-sans), system-ui, sans-serif;
+          will-change: opacity;
         }
 
-        /* ── Shared top row ── */
-        .sh-top {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 24px;
-          z-index: 2;
-        }
-        .sh-kicker {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: 11px;
-          font-weight: 500;
-          letter-spacing: 0.34em;
-          text-transform: uppercase;
-          color: var(--sh-cream-soft);
-          display: inline-flex;
-          align-items: center;
-          gap: 16px;
-        }
-        .sh-rule {
-          display: inline-block;
-          width: 36px;
-          height: 1px;
-          background: rgba(246, 239, 227, 0.45);
-        }
-        .sh-index {
-          display: inline-flex;
-          align-items: center;
-          gap: 14px;
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: 11px;
-          font-weight: 500;
-          letter-spacing: 0.28em;
-          text-transform: uppercase;
-          color: var(--sh-cream-soft);
-        }
-        .sh-index-num {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-weight: 600;
-          font-size: 13px;
-          letter-spacing: 0.24em;
-          color: var(--sh-cream);
-        }
-        .sh-index-sep {
-          display: inline-block;
-          width: 18px;
-          height: 1px;
-          background: rgba(246, 239, 227, 0.4);
-        }
-        .sh-index-label {
-          opacity: 0.78;
-        }
-
-        /* ── Phase A bottom layout ── */
-        .sh-bottom {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+        /* ── Phase A: one quiet column, bottom left ── */
+        .sh-phase-a {
           align-items: end;
-          gap: clamp(32px, 6vw, 96px);
-          padding-bottom: clamp(8px, 2vw, 24px);
         }
-        @media (max-width: 900px) {
-          .sh-bottom {
-            grid-template-columns: 1fr;
-            gap: 32px;
-          }
+        .sh-phase-a::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          pointer-events: none;
+          /* Even tint over the whole video, plus extra shade behind the
+             text in the lower left so it reads clearly on the bright sky. */
+          background:
+            linear-gradient(
+              0deg,
+              rgba(10, 8, 6, 0.78) 0%,
+              rgba(10, 8, 6, 0.45) 45%,
+              rgba(10, 8, 6, 0.3) 100%
+            ),
+            linear-gradient(
+              90deg,
+              rgba(10, 8, 6, 0.4) 0%,
+              rgba(10, 8, 6, 0) 65%
+            );
         }
-
-        /* Cinematic display headline */
+        .sh-phase-a,
+        .sh-phase-b {
+          isolation: isolate;
+        }
+        .sh-intro {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          max-width: 58rem;
+          padding-bottom: clamp(20px, calc(5 * var(--u-vh)), 56px);
+        }
+        /* Headlines use the same serif as the care-pathway step titles. */
         .sh-headline {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-weight: 600;
-          font-size: clamp(40px, 7.5vw, 116px);
-          line-height: 0.94;
-          letter-spacing: -0.015em;
-          text-transform: uppercase;
-          color: var(--sh-cream);
           margin: 0;
-          display: flex;
-          flex-direction: column;
-          text-shadow: none;
-        }
-        .sh-line {
-          display: block;
-          overflow: hidden;
-        }
-        .sh-line > span {
-          display: inline-block;
-          transform: translateY(0);
-          opacity: 1;
-        }
-        .sh-line:nth-child(1) > span { transition-delay: 80ms; }
-        .sh-line:nth-child(2) > span { transition-delay: 220ms; }
-        .sh-line:nth-child(3) > span { transition-delay: 360ms; }
-        .sh-in .sh-line > span {
-          transform: translateY(0);
-          opacity: 1;
-        }
-        /* accent line variant removed - uniform uppercase */
-
-        /* Meta column */
-        .sh-meta {
-          display: flex;
-          flex-direction: column;
-          gap: 22px;
-          padding-bottom: 8px;
-        }
-        .sh-meta-rule {
-          width: 56px;
-          height: 1px;
-          background: rgba(246, 239, 227, 0.5);
+          font-family: var(--font-display), var(--font-serif), Georgia, serif;
+          font-size: clamp(48px, min(calc(6.2 * var(--u-vw)), calc(11.5 * var(--u-vh))), 100px);
+          font-weight: 500;
+          line-height: 1.02;
+          letter-spacing: -0.035em;
+          text-wrap: balance;
+          color: var(--sh-cream);
         }
         .sh-sub {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: 19px;
-          font-weight: 400;
-          line-height: 1.6;
-          color: rgba(246, 239, 227, 0.9);
-          margin: 0;
-          max-width: 38ch;
+          margin: clamp(18px, calc(2.6 * var(--u-vh)), 28px) 0 0;
+          max-width: 42ch;
+          font-size: clamp(20px, calc(0.6 * var(--u-vw)) + 17px, 27px);
+          font-weight: 500;
+          line-height: 1.45;
+          color: rgba(246, 239, 227, 0.94);
         }
         .sh-actions {
           display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 18px;
-          margin-top: 4px;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 12px;
+          margin-top: clamp(22px, calc(3.4 * var(--u-vh)), 34px);
         }
-        .sh-btn-primary {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: 15px;
-          font-weight: 600;
-          letter-spacing: 0.2em;
-          text-transform: uppercase;
-          color: var(--sh-ink);
-          background: var(--sh-cream);
-          padding: 22px 34px 22px 38px;
-          text-decoration: none;
+        .sh-actions :global(.sh-btn-primary),
+        .sh-actions :global(.sh-btn-ghost) {
           display: inline-flex;
           align-items: center;
-          gap: 14px;
-          box-shadow: 0 24px 52px rgba(0, 0, 0, 0.32);
-          transition:
-            transform 0.4s cubic-bezier(0.2, 0.62, 0.2, 1),
-            box-shadow 0.4s cubic-bezier(0.2, 0.62, 0.2, 1),
-            background 0.3s;
-        }
-        .sh-arrow {
-          display: inline-block;
-          transition: transform 0.4s cubic-bezier(0.2, 0.62, 0.2, 1);
-        }
-        .sh-btn-primary:hover {
-          background: #ffffff;
-          transform: translateY(-2px);
-          box-shadow: 0 30px 60px rgba(0, 0, 0, 0.38);
-        }
-        .sh-btn-primary:hover .sh-arrow {
-          transform: translateX(4px);
-        }
-        .sh-btn-ghost {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: 14px;
-          font-weight: 500;
-          letter-spacing: 0.2em;
-          text-transform: uppercase;
-          color: rgba(246, 239, 227, 0.88);
+          min-height: 60px;
+          padding: 0 30px;
+          border-radius: 4px;
+          font-size: 19px;
+          font-weight: 600;
+          line-height: 1;
           text-decoration: none;
-          padding: 2px 0 4px 0;
-          border-bottom: 1px solid rgba(246, 239, 227, 0.4);
           transition:
-            color 0.3s,
-            border-color 0.3s,
-            letter-spacing 0.3s;
+            background 0.2s ease,
+            border-color 0.2s ease,
+            color 0.2s ease;
         }
-        .sh-btn-ghost:hover {
+        .sh-actions :global(.sh-btn-primary) {
+          background: var(--sh-cream);
+          color: var(--sh-ink);
+        }
+        .sh-actions :global(.sh-btn-primary:hover) {
+          background: #ffffff;
+        }
+        .sh-actions :global(.sh-btn-ghost) {
+          border: 1.5px solid rgba(246, 239, 227, 0.7);
+          background: rgba(26, 20, 14, 0.28);
           color: var(--sh-cream);
+        }
+        .sh-actions :global(.sh-btn-ghost:hover) {
           border-color: var(--sh-cream);
-          letter-spacing: 0.24em;
+          background: rgba(26, 20, 14, 0.45);
+        }
+        .sh-actions :global(.sh-btn-primary:focus-visible),
+        .sh-actions :global(.sh-btn-ghost:focus-visible) {
+          outline: 2px solid var(--sh-cream);
+          outline-offset: 3px;
         }
 
-        /* Staggered fade-up helper */
+        /* Gentle fade on first load */
         .sh-fade-up {
           opacity: 0;
-          transform: translateY(14px);
-          transition:
-            opacity 900ms cubic-bezier(0.2, 0.62, 0.2, 1),
-            transform 900ms cubic-bezier(0.2, 0.62, 0.2, 1);
+          transition: opacity 700ms ease-out;
         }
-        .sh-top .sh-fade-up:nth-child(1) { transition-delay: 0ms; }
-        .sh-top .sh-fade-up:nth-child(2) { transition-delay: 120ms; }
-        .sh-meta .sh-fade-up:nth-child(1) { transition-delay: 520ms; }
-        .sh-meta .sh-fade-up:nth-child(2) { transition-delay: 620ms; }
-        .sh-meta .sh-fade-up:nth-child(3) { transition-delay: 740ms; }
+        .sh-intro .sh-fade-up:nth-child(2) {
+          transition-delay: 120ms;
+        }
+        .sh-intro .sh-fade-up:nth-child(3) {
+          transition-delay: 240ms;
+        }
         .sh-in .sh-fade-up {
           opacity: 1;
-          transform: translateY(0);
         }
 
-        /* ─────────────── Phase B ─────────────── */
+        /* ── Phase B: centred statement ── */
         .sh-phase-b {
           grid-template-rows: 1fr auto;
           align-items: center;
-          isolation: isolate;
         }
         .sh-phase-b::before {
           content: "";
@@ -523,166 +401,80 @@ export function ScrollHero({ className = "" }: ScrollHeroProps) {
           inset: 0;
           z-index: -1;
           pointer-events: none;
-          background:
-            linear-gradient(
-              180deg,
-              rgba(10, 8, 6, 0.48) 0%,
-              rgba(10, 8, 6, 0.58) 45%,
-              rgba(10, 8, 6, 0.66) 100%
-            ),
-            linear-gradient(
-              90deg,
-              rgba(10, 8, 6, 0.38) 0%,
-              rgba(10, 8, 6, 0.2) 50%,
-              rgba(10, 8, 6, 0.38) 100%
-            );
+          background: rgba(10, 8, 6, 0.62);
         }
-        .sh-b-kicker,
-        .sh-b-index {
-          opacity: 0;
-          transform: translateY(10px);
-          transition:
-            opacity 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 60ms,
-            transform 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 60ms;
-        }
-        .sh-b-index { transition-delay: 160ms; }
-        .sh-phase-active .sh-b-kicker,
-        .sh-phase-active .sh-b-index {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
         .sh-b-center {
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
           text-align: center;
-          gap: 0;
           padding: 0 16px;
         }
         .sh-b-eyebrow {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-weight: 500;
-          font-size: 11px;
-          color: rgba(246, 239, 227, 0.78);
-          letter-spacing: 0.34em;
-          text-transform: uppercase;
-          margin: 0 0 clamp(24px, 3vw, 36px);
-          opacity: 0;
-          transform: translateY(12px);
-          transition:
-            opacity 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 220ms,
-            transform 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 220ms;
-        }
-        .sh-phase-active .sh-b-eyebrow {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        .sh-portal-h {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
+          margin: 0 0 clamp(14px, calc(2.2 * var(--u-vh)), 22px);
+          font-size: clamp(18px, calc(0.4 * var(--u-vw)) + 16px, 23px);
           font-weight: 600;
-          color: var(--sh-cream);
+          color: rgba(246, 239, 227, 0.94);
+        }
+        .sh-portal-h {
           margin: 0;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          line-height: 0.92;
-          letter-spacing: -0.015em;
-          text-transform: uppercase;
-          font-size: clamp(48px, 9vw, 140px);
-          text-shadow: none;
-        }
-        .sh-portal-line {
-          display: block;
-          overflow: hidden;
-        }
-        .sh-portal-line > span { display: inline-block; }
-        .sh-portal-complex { color: var(--sh-cream); }
-        .sh-dot {
-          color: var(--sh-clay);
-        }
-        .sh-portal-line > span {
-          transform: translateY(110%);
-          opacity: 0;
-          transition:
-            transform 1100ms cubic-bezier(0.2, 0.62, 0.2, 1),
-            opacity 1100ms cubic-bezier(0.2, 0.62, 0.2, 1);
-        }
-        .sh-portal-line:nth-child(1) > span { transition-delay: 300ms; }
-        .sh-portal-line:nth-child(2) > span { transition-delay: 440ms; }
-        .sh-phase-active .sh-portal-line > span {
-          transform: translateY(0);
-          opacity: 1;
-        }
-
-        .sh-bridge {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
+          font-family: var(--font-display), var(--font-serif), Georgia, serif;
+          font-size: clamp(54px, min(calc(7.4 * var(--u-vw)), calc(13 * var(--u-vh))), 124px);
           font-weight: 500;
-          font-size: clamp(12px, 1.1vw, 14px);
-          letter-spacing: 0.32em;
-          text-transform: uppercase;
+          line-height: 1.02;
+          letter-spacing: -0.035em;
+          color: var(--sh-cream);
+        }
+        .sh-bridge {
+          margin: clamp(16px, calc(2.4 * var(--u-vh)), 24px) 0 0;
+          font-size: clamp(21px, calc(0.8 * var(--u-vw)) + 17px, 30px);
+          font-weight: 500;
           line-height: 1.4;
-          color: rgba(246, 239, 227, 0.86);
-          margin: clamp(24px, 3vw, 36px) 0 0 0;
-          max-width: 36ch;
-          opacity: 0;
-          transform: translateY(14px);
-          transition:
-            opacity 1000ms cubic-bezier(0.2, 0.62, 0.2, 1) 700ms,
-            transform 1000ms cubic-bezier(0.2, 0.62, 0.2, 1) 700ms;
-        }
-        .sh-phase-active .sh-bridge {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        .sh-b-bottom {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: clamp(32px, 6vw, 96px);
-          align-items: end;
-          padding-top: 32px;
-        }
-        @media (max-width: 900px) {
-          .sh-b-bottom { grid-template-columns: 1fr; gap: 24px; }
+          color: rgba(246, 239, 227, 0.94);
         }
         .sh-disciplines {
           display: flex;
-          flex-direction: column;
-          gap: clamp(10px, 1.4vw, 18px);
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-size: clamp(18px, 2.4vw, 34px);
-          font-weight: 650;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          color: rgba(246, 239, 227, 0.94);
-          opacity: 0;
-          transform: translateY(14px);
-          transition:
-            opacity 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 820ms,
-            transform 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 820ms;
-        }
-        .sh-discipline { line-height: 1.18; }
-        .sh-body {
-          font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-          font-weight: 400;
-          font-size: 14px;
-          line-height: 1.8;
-          color: rgba(246, 239, 227, 0.82);
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 8px 0;
           margin: 0;
-          max-width: 44ch;
-          opacity: 0;
-          transform: translateY(14px);
-          transition:
-            opacity 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 920ms,
-            transform 900ms cubic-bezier(0.2, 0.62, 0.2, 1) 920ms;
+          padding: 0 0 clamp(12px, calc(3 * var(--u-vh)), 32px);
+          list-style: none;
+          font-size: clamp(18px, calc(0.5 * var(--u-vw)) + 15px, 23px);
+          font-weight: 600;
+          color: rgba(246, 239, 227, 0.94);
         }
-        .sh-phase-active .sh-disciplines,
-        .sh-phase-active .sh-body {
-          opacity: 1;
-          transform: translateY(0);
+        .sh-discipline {
+          display: inline-flex;
+          align-items: center;
+        }
+        .sh-discipline + .sh-discipline::before {
+          content: "";
+          width: 4px;
+          height: 4px;
+          margin: 0 18px;
+          border-radius: 50%;
+          background: rgba(246, 239, 227, 0.5);
+        }
+        @media (max-width: 640px) {
+          .sh-actions {
+            gap: 8px;
+          }
+          .sh-actions :global(.sh-btn-primary),
+          .sh-actions :global(.sh-btn-ghost) {
+            flex: 1 1 100%;
+            justify-content: center;
+            min-height: 52px;
+          }
+          .sh-disciplines {
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+          }
+          .sh-discipline + .sh-discipline::before {
+            display: none;
+          }
         }
       `}</style>
     </section>

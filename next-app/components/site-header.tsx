@@ -7,49 +7,86 @@ import { useEffect, useState } from "react"
 
 const PROCEDURE_GROUPS = [
   {
-    label: "Assessment & Planning",
+    label: "Assessment and planning",
     items: [
       {
         href: "/patient-procedures/chronic-pain-assessment-medical-management",
-        label: "Chronic Pain Assessment",
+        label: "Chronic pain assessment",
       },
     ],
   },
   {
-    label: "Nerve & Spine",
+    label: "Nerve and spine",
     items: [
-      { href: "/patient-procedures/nerve-hydrodissection", label: "Nerve Hydrodissection" },
-      { href: "/patient-procedures/nerve-blocks-diagnostic-injections", label: "Nerve Blocks & Diagnostic Injections" },
-      { href: "/patient-procedures/radiofrequency-ablation", label: "Radiofrequency Ablation" },
-      { href: "/patient-procedures/epidural-injections", label: "Epidural Injections" },
+      { href: "/patient-procedures/nerve-hydrodissection", label: "Nerve hydrodissection" },
+      { href: "/patient-procedures/nerve-blocks-diagnostic-injections", label: "Nerve blocks and diagnostic injections" },
+      { href: "/patient-procedures/radiofrequency-ablation", label: "Radiofrequency ablation" },
+      { href: "/patient-procedures/epidural-injections", label: "Epidural injections" },
     ],
   },
   {
-    label: "Joint & Specialized",
+    label: "Joint and specialized",
     items: [
-      { href: "/patient-procedures/arthritis-joint-injections", label: "Arthritis Joint Injections" },
-      { href: "/patient-procedures/stellate-ganglion-block", label: "Stellate Ganglion Block" },
-      { href: "/patient-procedures/advanced-specialized-procedures", label: "Advanced & Specialized Procedures" },
+      { href: "/patient-procedures/arthritis-joint-injections", label: "Arthritis joint injections" },
+      { href: "/patient-procedures/stellate-ganglion-block", label: "Stellate ganglion block" },
+      { href: "/patient-procedures/advanced-specialized-procedures", label: "Advanced and specialized procedures" },
     ],
   },
 ]
 
-const SERVICES_ITEMS = [
-  { href: "/services/image-guided-procedures", label: "Image Guided Procedures" },
-  { href: "/services/regenerative-sports-therapy", label: "Regenerative & Sports Therapy" },
-  { href: "/services/medication-management", label: "Medication Management" },
-  { href: "/services/fluoroscopy", label: "Fluoroscopy" },
+const SERVICE_GROUPS = [
+  {
+    label: "Services",
+    items: [
+      { href: "/services/image-guided-procedures", label: "Image-guided procedures" },
+      { href: "/services/regenerative-sports-therapy", label: "Regenerative and sports therapy" },
+      { href: "/services/medication-management", label: "Medication management" },
+      { href: "/services/fluoroscopy", label: "Fluoroscopy" },
+    ],
+  },
 ]
 
-const NAV_ITEMS = [
-  { href: "/patient-procedures", label: "Patient Procedures", dropdown: "procedures" as const },
-  { href: "/services", label: "Services", dropdown: "services" as const },
-  { href: "/doctors", label: "Specialties" },
+type NavItem = {
+  href: string
+  label: string
+  groups?: typeof PROCEDURE_GROUPS
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/patient-procedures", label: "Procedures", groups: PROCEDURE_GROUPS },
+  { href: "/services", label: "Services", groups: SERVICE_GROUPS },
+  { href: "/doctors", label: "Specialists" },
   { href: "/locations", label: "Locations" },
-  { href: "/contact-us", label: "Contact Us" },
   { href: "/faq", label: "FAQ" },
-  { href: "/referrals", label: "Referrals" },
 ]
+
+// Dark image scenes the bar stays see-through over: the homepage sunset and
+// road, and the large photo header at the top of every inner page.
+const DARK_SECTIONS = ".sh-root, .pj-road-scroll, .inner-hero"
+
+const CONTACT = { href: "/contact-us", label: "Contact us" }
+const REFERRAL = { href: "/referrals", label: "Referral form" }
+
+function Chevron() {
+  return (
+    <svg
+      className="nav-chevron"
+      width="10"
+      height="6"
+      viewBox="0 0 10 6"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M1 1l4 4 4-4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
 
 type SiteHeaderProps = {
   overlay?: boolean
@@ -60,8 +97,10 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(!overlay)
   const [inScrub, setInScrub] = useState(false)
+  const [onLight, setOnLight] = useState(false)
   const isActivePath = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`)
+  const closeMenu = () => setMenuOpen(false)
 
   const handleLogoClick = () => {
     setMenuOpen(false)
@@ -85,11 +124,6 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
       document.body.style.removeProperty("position")
       document.body.style.removeProperty("top")
 
-      document.querySelectorAll(".pj-road-scroll").forEach((el) => {
-        el.classList.remove("is-prepinned")
-        ;(el as HTMLElement).style.removeProperty("--pj-road-drawer")
-      })
-
       if (shouldScrollTop) {
         window.scrollTo({ top: 0, left: 0, behavior: "auto" })
       }
@@ -107,55 +141,87 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
     }
   }, [pathname])
 
+  // One scroll listener, run at most once per frame.
   useEffect(() => {
-    if (!overlay) return
-    const getScrubBottom = () => {
-      const el = document.querySelector(".sh-root") as HTMLElement | null
-      if (!el) return 60
-      return el.offsetTop + el.offsetHeight - window.innerHeight
-    }
-    const onScroll = () => setScrolled(window.scrollY > getScrubBottom())
-    onScroll()
-    window.addEventListener("scroll", onScroll, { passive: true })
-    window.addEventListener("resize", onScroll, { passive: true })
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      window.removeEventListener("resize", onScroll)
-    }
-  }, [overlay])
-
-  useEffect(() => {
-    const isScrubVisible = (selector: string) => {
-      const el = document.querySelector(selector) as HTMLElement | null
+    let frame = 0
+    let hero: HTMLElement | null = null
+    let road: HTMLElement | null = null
+    const find = (current: HTMLElement | null, selector: string) =>
+      current?.isConnected
+        ? current
+        : (document.querySelector(selector) as HTMLElement | null)
+    const isVisible = (el: HTMLElement | null) => {
       if (!el) return false
       const rect = el.getBoundingClientRect()
       return rect.top < window.innerHeight && rect.bottom > 0
     }
 
     const update = () => {
-      setInScrub(isScrubVisible(".sh-root") || isScrubVisible(".pj-road-scroll"))
+      frame = 0
+      hero = find(hero, ".sh-root")
+      road = find(road, ".pj-road-scroll")
+      if (overlay) {
+        // Measured on screen, so it stays right when the page is zoomed.
+        const scrubBottom = hero
+          ? hero.getBoundingClientRect().bottom + window.scrollY - window.innerHeight
+          : 60
+        setScrolled(window.scrollY > scrubBottom)
+      }
+      setInScrub(isVisible(hero) || isVisible(road))
+
+      // The bar turns solid black whenever it sits over a light section:
+      // look at what is actually showing just below its bottom edge (inner
+      // pages slide their content up over a pinned photo header).
+      const nav = document.querySelector(".nav") as HTMLElement | null
+      if (nav) {
+        const edge = nav.getBoundingClientRect().bottom + 2
+        const under = document
+          .elementsFromPoint(window.innerWidth / 2, edge)
+          .find((el) => !nav.contains(el))
+        setOnLight(!under?.closest(DARK_SECTIONS))
+      }
+    }
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
     }
 
     update()
-    window.addEventListener("scroll", update, { passive: true })
-    window.addEventListener("resize", update, { passive: true })
+    window.addEventListener("scroll", schedule, { passive: true })
+    window.addEventListener("resize", schedule, { passive: true })
     return () => {
-      window.removeEventListener("scroll", update)
-      window.removeEventListener("resize", update)
+      if (frame) window.cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", schedule)
+      window.removeEventListener("resize", schedule)
     }
-  }, [])
+  }, [overlay])
+
+  // Phone menu: Escape closes it, and the page behind does not scroll.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false)
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [menuOpen])
 
   const navClassName = [
     "nav",
     scrolled ? "scrolled" : "",
     inScrub ? "scrub-active" : "",
+    onLight ? "on-light" : "",
     menuOpen ? "menu-open" : "",
   ]
     .filter(Boolean)
     .join(" ")
 
   return (
-    <nav className={navClassName}>
+    <nav className={navClassName} aria-label="Main">
       <Link
         href="/"
         className="nav-logo"
@@ -167,7 +233,7 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
       >
         <Image
           src="/media/logo/Logo-header.webp"
-          alt="Precision Pain Centre"
+          alt=""
           width={96}
           height={64}
           sizes="64px"
@@ -177,73 +243,44 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
         <span className="nav-logo-name">Precision Care Centre</span>
       </Link>
 
-      <div className="nav-right">
-        <ul className="nav-links">
-          {NAV_ITEMS.map((item) =>
-            item.dropdown ? (
-              <li key={item.href} className="nav-dropdown-item">
-                <Link
-                  href={item.href}
-                  className={isActivePath(item.href) ? "is-active" : undefined}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {item.label}
-                  <svg
-                    className="nav-chevron"
-                    width="9"
-                    height="6"
-                    viewBox="0 0 9 6"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M1 1L4.5 5L8 1"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Link>
+      <ul className="nav-links">
+        {NAV_ITEMS.map((item) => (
+          <li
+            key={item.href}
+            className={item.groups ? "nav-item has-menu" : "nav-item"}
+          >
+            <Link
+              href={item.href}
+              className={isActivePath(item.href) ? "nav-link is-active" : "nav-link"}
+              aria-current={isActivePath(item.href) ? "page" : undefined}
+            >
+              {item.label}
+              {item.groups ? <Chevron /> : null}
+            </Link>
 
+            {item.groups ? (
+              <div className="nav-menu">
                 <div
                   className={[
-                    "nav-dropdown",
-                    item.dropdown === "procedures"
-                      ? "nav-dropdown-procedures"
-                      : "nav-dropdown-services",
-                  ].join(" ")}
-                  role="menu"
+                    "nav-menu-panel",
+                    item.groups.length > 1 ? "is-wide" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
-                  {item.dropdown === "procedures" ? (
-                    PROCEDURE_GROUPS.map((group) => (
-                      <div key={group.label} className="nav-dropdown-group">
-                        <span className="nav-dropdown-group-label">{group.label}</span>
-                        <ul className="nav-dropdown-list">
-                          {group.items.map((sub) => (
-                            <li key={sub.href}>
-                              <Link
-                                href={sub.href}
-                                className={pathname === sub.href ? "is-active" : undefined}
-                                onClick={() => setMenuOpen(false)}
-                              >
-                                {sub.label}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="nav-dropdown-group">
-                      <span className="nav-dropdown-group-label">Services</span>
-                      <ul className="nav-dropdown-list">
-                        {SERVICES_ITEMS.map((sub) => (
+                  {item.groups.map((group) => (
+                    <div key={group.label} className="nav-menu-group">
+                      <p className="nav-menu-label">{group.label}</p>
+                      <ul>
+                        {group.items.map((sub) => (
                           <li key={sub.href}>
                             <Link
                               href={sub.href}
-                              className={pathname === sub.href ? "is-active" : undefined}
-                              onClick={() => setMenuOpen(false)}
+                              className={
+                                pathname === sub.href
+                                  ? "nav-menu-link is-active"
+                                  : "nav-menu-link"
+                              }
                             >
                               {sub.label}
                             </Link>
@@ -251,133 +288,142 @@ export function SiteHeader({ overlay = false }: SiteHeaderProps) {
                         ))}
                       </ul>
                     </div>
-                  )}
+                  ))}
+                  <Link href={item.href} className="nav-menu-all">
+                    View all {item.label.toLowerCase()} →
+                  </Link>
                 </div>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
+      <div className="nav-actions">
+        <Link href={CONTACT.href} className="nav-btn nav-btn-ghost">
+          {CONTACT.label}
+        </Link>
+        <Link href={REFERRAL.href} className="nav-btn nav-btn-solid">
+          {REFERRAL.label}
+        </Link>
+      </div>
+
+      <button
+        type="button"
+        className="nav-menu-toggle"
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        aria-expanded={menuOpen}
+        aria-controls="site-mobile-nav"
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        <span className="nav-menu-toggle-icon" aria-hidden="true">
+          <span />
+          <span />
+        </span>
+        <span className="nav-menu-toggle-label">{menuOpen ? "Close" : "Menu"}</span>
+      </button>
+
+      <div
+        id="site-mobile-nav"
+        className={menuOpen ? "mobile-nav is-open" : "mobile-nav"}
+        hidden={!menuOpen}
+      >
+        <ul className="mobile-nav-links">
+          {NAV_ITEMS.map((item) =>
+            item.groups ? (
+              <li key={item.href}>
+                {/* Same name on every group: opening one closes the others,
+                    so the list never grows too long. */}
+                <details
+                  className="mobile-nav-group"
+                  name="mobile-nav-group"
+                  open={isActivePath(item.href)}
+                >
+                  <summary
+                    className={
+                      isActivePath(item.href)
+                        ? "mobile-nav-link is-active"
+                        : "mobile-nav-link"
+                    }
+                  >
+                    <span>{item.label}</span>
+                    <span className="mobile-nav-plus" aria-hidden="true" />
+                  </summary>
+                  <div className="mobile-nav-sub">
+                    {item.groups.map((group) => (
+                      <div key={group.label} className="mobile-nav-subgroup">
+                        {item.groups && item.groups.length > 1 ? (
+                          <p className="mobile-nav-sublabel">{group.label}</p>
+                        ) : null}
+                        {group.items.map((sub) => (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            className={
+                              pathname === sub.href
+                                ? "mobile-nav-sublink is-active"
+                                : "mobile-nav-sublink"
+                            }
+                            aria-current={pathname === sub.href ? "page" : undefined}
+                            onClick={closeMenu}
+                          >
+                            {sub.label}
+                          </Link>
+                        ))}
+                      </div>
+                    ))}
+                    <Link
+                      href={item.href}
+                      className="mobile-nav-sublink mobile-nav-all"
+                      onClick={closeMenu}
+                    >
+                      View all {item.label.toLowerCase()}
+                      <span className="mobile-nav-arrow" aria-hidden="true">
+                        →
+                      </span>
+                    </Link>
+                  </div>
+                </details>
               </li>
             ) : (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className={isActivePath(item.href) ? "is-active" : undefined}
-                  onClick={() => setMenuOpen(false)}
+                  className={
+                    isActivePath(item.href)
+                      ? "mobile-nav-link is-active"
+                      : "mobile-nav-link"
+                  }
+                  aria-current={isActivePath(item.href) ? "page" : undefined}
+                  onClick={closeMenu}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  <span className="mobile-nav-arrow" aria-hidden="true">
+                    →
+                  </span>
                 </Link>
               </li>
             )
           )}
         </ul>
 
-        <button
-          type="button"
-          className="nav-menu-toggle"
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          aria-expanded={menuOpen}
-          aria-controls="site-mobile-nav"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span className="nav-menu-toggle-icon" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
-        </button>
-      </div>
-
-      <div
-        id="site-mobile-nav"
-        className={["mobile-nav", menuOpen ? "is-open" : ""].filter(Boolean).join(" ")}
-      >
-        <div className="mobile-nav-links">
-          {NAV_ITEMS.map((item) =>
-            item.dropdown ? (
-              <details
-                key={item.href}
-                className="mobile-nav-group"
-                open={isActivePath(item.href)}
-              >
-                <summary
-                  className={[
-                    "mobile-nav-link",
-                    "mobile-nav-summary",
-                    isActivePath(item.href) ? "is-active" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <span>{item.label}</span>
-                  <span className="mobile-nav-plus" aria-hidden="true" />
-                </summary>
-                <div className="mobile-nav-sublinks">
-                  <Link
-                    href={item.href}
-                    className="mobile-nav-sublink mobile-nav-overview"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    All {item.label}
-                  </Link>
-                  {item.dropdown === "procedures" ? (
-                    PROCEDURE_GROUPS.map((group) => (
-                      <div key={group.label} className="mobile-nav-subgroup">
-                        <span className="mobile-nav-subgroup-label">{group.label}</span>
-                        {group.items.map((sub) => (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            className={[
-                              "mobile-nav-sublink",
-                              pathname === sub.href ? "is-active" : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                            onClick={() => setMenuOpen(false)}
-                          >
-                            {sub.label}
-                          </Link>
-                        ))}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="mobile-nav-subgroup">
-                      {SERVICES_ITEMS.map((sub) => (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          className={[
-                            "mobile-nav-sublink",
-                            pathname === sub.href ? "is-active" : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                          onClick={() => setMenuOpen(false)}
-                        >
-                          {sub.label}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </details>
-            ) : (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={[
-                  "mobile-nav-link",
-                  isActivePath(item.href) ? "is-active" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </Link>
-            )
-          )}
+        {/* Pinned to the bottom of the menu so it is always in reach. */}
+        <div className="mobile-nav-actions">
+          <Link
+            href={REFERRAL.href}
+            className="nav-btn mobile-nav-btn-solid"
+            onClick={closeMenu}
+          >
+            {REFERRAL.label}
+          </Link>
+          <Link
+            href={CONTACT.href}
+            className="nav-btn mobile-nav-btn-outline"
+            onClick={closeMenu}
+          >
+            {CONTACT.label}
+          </Link>
         </div>
-        <Link href="/contact-us" className="mobile-nav-cta">
-          Contact the Clinic
-        </Link>
       </div>
     </nav>
   )

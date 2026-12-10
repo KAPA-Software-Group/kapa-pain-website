@@ -118,8 +118,8 @@ const patientProcedureDetailRevealStyles = `
     }
 
     .patient-procedure-detail-reveal-root .procedure-side-nav .procedure-side-nav-body {
-      width: clamp(190px, 15vw, 240px);
-      min-width: clamp(190px, 15vw, 240px);
+      width: clamp(190px, calc(15 * var(--u-vw)), 240px);
+      min-width: clamp(190px, calc(15 * var(--u-vw)), 240px);
       transition:
         opacity 300ms ease,
         visibility 300ms ease,

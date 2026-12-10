@@ -40,7 +40,7 @@ const doctorsPageStyles = `
     margin-top: 42px;
     position: relative;
     max-width: 620px;
-    padding: clamp(24px, 3vw, 34px);
+    padding: clamp(24px, calc(3 * var(--u-vw)), 34px);
     border: 1px solid rgba(62, 57, 51, 0.13);
     background:
       linear-gradient(
@@ -64,7 +64,7 @@ const doctorsPageStyles = `
   .doctors-page-scope .doctors-profile {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
-    padding: clamp(78px, 9vw, 128px) 0;
+    padding: clamp(78px, calc(9 * var(--u-vw)), 128px) 0;
     border-top-color: rgba(159, 118, 87, 0.22);
   }
 
@@ -75,7 +75,7 @@ const doctorsPageStyles = `
   }
 
   .doctors-page-scope .doctors-profile:first-child {
-    padding-top: clamp(18px, 3vw, 36px);
+    padding-top: clamp(18px, calc(3 * var(--u-vw)), 36px);
   }
 
   .doctors-page-scope .doctors-profile-heading {
@@ -113,12 +113,12 @@ const doctorsPageStyles = `
     width: 100%;
     max-width: 420px;
     align-self: start;
-    height: clamp(300px, 25vw, 360px);
+    height: clamp(300px, calc(25 * var(--u-vw)), 360px);
     min-height: 0;
-    padding: clamp(24px, 2.5vw, 32px);
+    padding: clamp(24px, calc(2.5 * var(--u-vw)), 32px);
     align-items: flex-start;
     justify-content: flex-start;
-    gap: clamp(32px, 4vw, 54px);
+    gap: clamp(32px, calc(4 * var(--u-vw)), 54px);
     transition:
       opacity 650ms var(--ease),
       border-color 280ms ease,
@@ -138,26 +138,26 @@ const doctorsPageStyles = `
   .doctors-page-scope .doctors-quote {
     width: 100%;
     max-width: min(100%, 30ch);
-    font-size: clamp(24px, 2.1vw, 32px);
+    font-size: clamp(24px, calc(2.1 * var(--u-vw)), 32px);
     line-height: 1.16;
     overflow-wrap: break-word;
   }
 
   .doctors-page-scope #interventional-radiology .doctors-quote {
-    font-size: clamp(22px, 1.9vw, 30px);
+    font-size: clamp(22px, calc(1.9 * var(--u-vw)), 30px);
     line-height: 1.18;
   }
 
   .doctors-page-scope .doctors-profile[data-quote-side="left"] .doctors-quote-card {
     align-self: center;
-    height: clamp(260px, 22vw, 310px);
-    padding: clamp(26px, 2.7vw, 36px);
-    gap: clamp(34px, 4vw, 52px);
+    height: clamp(260px, calc(22 * var(--u-vw)), 310px);
+    padding: clamp(26px, calc(2.7 * var(--u-vw)), 36px);
+    gap: clamp(34px, calc(4 * var(--u-vw)), 52px);
   }
 
   .doctors-page-scope .doctors-profile[data-quote-side="left"] .doctors-quote {
     max-width: min(100%, 24ch);
-    font-size: clamp(25px, 2.2vw, 34px);
+    font-size: clamp(25px, calc(2.2 * var(--u-vw)), 34px);
     line-height: 1.15;
   }
 
@@ -212,7 +212,7 @@ const doctorsPageStyles = `
     }
 
     .doctors-page-scope .doctors-quote-card {
-      height: clamp(230px, 28vw, 280px);
+      height: clamp(230px, calc(28 * var(--u-vw)), 280px);
     }
 
     .doctors-page-scope .doctors-quote {
@@ -254,7 +254,7 @@ const doctorsPageStyles = `
 
     .doctors-page-scope .doctors-quote {
       max-width: none;
-      font-size: clamp(28px, 8.8vw, 40px);
+      font-size: clamp(28px, calc(8.8 * var(--u-vw)), 40px);
       line-height: 1.14;
     }
   }
@@ -281,7 +281,8 @@ const doctorsRevealScript = `
       const root = document.querySelector("[data-doctors-reveal-root]");
       if (!root) return;
 
-      root.classList.add("is-reveal-enabled");
+      // Scroll fade-ins are switched off: sections are simply visible.
+      return;
 
       const revealItems = Array.from(root.querySelectorAll("[data-doctors-reveal]"));
 

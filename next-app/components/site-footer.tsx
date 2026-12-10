@@ -42,7 +42,7 @@ const LOCATIONS = [
 ]
 
 const HOURS = [
-  { day: "Mon – Fri", time: "9:00 am – 5:00 pm" },
+  { day: "Mon to Fri", time: "9:00 am to 5:00 pm" },
   { day: "Saturday", time: "Select dates" },
   { day: "Sunday", time: "Closed" },
 ]

@@ -30,7 +30,7 @@ const contactPageStyles = `
   }
 
   .contact-info-panel {
-    padding: clamp(40px, 5vw, 64px);
+    padding: clamp(40px, calc(5 * var(--u-vw)), 64px);
     border-right: 1px solid var(--hairline);
     background:
       linear-gradient(
@@ -58,18 +58,10 @@ const contactPageStyles = `
     gap: 14px;
   }
 
-  .contact-info-eyebrow::before {
-    content: "";
-    display: inline-block;
-    width: 28px;
-    height: 1px;
-    background: var(--clay);
-    flex-shrink: 0;
-  }
 
   .contact-info-heading {
     font-family: var(--f-serif);
-    font-size: clamp(30px, 3.4vw, 44px);
+    font-size: clamp(30px, calc(3.4 * var(--u-vw)), 44px);
     font-style: italic;
     font-weight: 300;
     line-height: 1.08;
@@ -133,7 +125,7 @@ const contactPageStyles = `
   }
 
   .contact-form-panel {
-    padding: clamp(40px, 5vw, 64px);
+    padding: clamp(40px, calc(5 * var(--u-vw)), 64px);
     background: rgba(246, 239, 227, 0.92);
     display: flex;
     flex-direction: column;
@@ -158,7 +150,7 @@ const contactPageStyles = `
 
   .contact-form-title {
     font-family: var(--f-serif);
-    font-size: clamp(26px, 2.8vw, 34px);
+    font-size: clamp(26px, calc(2.8 * var(--u-vw)), 34px);
     font-style: italic;
     font-weight: 300;
     line-height: 1.15;
@@ -318,7 +310,7 @@ const contactPageStyles = `
     text-transform: uppercase;
     color: var(--vanilla);
     background: var(--charcoal);
-    padding: 16px clamp(28px, 3vw, 42px);
+    padding: 16px clamp(28px, calc(3 * var(--u-vw)), 42px);
     box-shadow: 0 14px 32px rgba(31, 29, 26, 0.14);
     display: inline-flex;
     align-items: center;
@@ -463,7 +455,7 @@ export default function ContactUsPage() {
                   <div className="contact-info-row">
                     <dt className="contact-info-label">Hours</dt>
                     <dd className="contact-info-value">
-                      Mon – Fri &nbsp;·&nbsp; 9:00 am – 5:00 pm
+                      Mon to Fri &nbsp;·&nbsp; 9:00 am to 5:00 pm
                     </dd>
                   </div>
                 </dl>
@@ -586,7 +578,7 @@ export default function ContactUsPage() {
                       className="contact-field-label"
                     >
                       Message
-                      <span className="contact-field-optional"> - Optional</span>
+                      <span className="contact-field-optional"> (optional)</span>
                     </label>
                     <textarea
                       id="contact-message"

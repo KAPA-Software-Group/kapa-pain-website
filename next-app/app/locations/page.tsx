@@ -68,16 +68,16 @@ const locationsPageStyles = `
   .locations-page-intro {
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) minmax(280px, 0.75fr);
-    gap: clamp(32px, 5vw, 72px);
+    gap: clamp(32px, calc(5 * var(--u-vw)), 72px);
     align-items: start;
-    margin-bottom: clamp(42px, 7vw, 84px);
+    margin-bottom: clamp(42px, calc(7 * var(--u-vw)), 84px);
   }
 
   .locations-page-copy {
     position: relative;
     max-width: 620px;
     margin-top: 42px;
-    padding: clamp(24px, 3vw, 34px);
+    padding: clamp(24px, calc(3 * var(--u-vw)), 34px);
     border: 1px solid rgba(62, 57, 51, 0.13);
     background:
       linear-gradient(
@@ -109,7 +109,7 @@ const locationsPageStyles = `
   .locations-page-card {
     display: grid;
     grid-template-columns: minmax(260px, 0.72fr) minmax(320px, 1fr);
-    gap: clamp(28px, 5vw, 72px);
+    gap: clamp(28px, calc(5 * var(--u-vw)), 72px);
     align-items: stretch;
     min-height: 360px;
     border-right: none;
@@ -287,7 +287,7 @@ const locationsPageStyles = `
     }
 
     .locations-page-map {
-      height: clamp(220px, 38vw, 320px);
+      height: clamp(220px, calc(38 * var(--u-vw)), 320px);
       min-height: 220px;
     }
 
@@ -358,7 +358,8 @@ const locationsRevealScript = `
       const root = document.querySelector("[data-locations-reveal-root]");
       if (!root) return;
 
-      root.classList.add("is-reveal-enabled");
+      // Scroll fade-ins are switched off: sections are simply visible.
+      return;
 
       const revealItems = Array.from(root.querySelectorAll("[data-locations-reveal]"));
 

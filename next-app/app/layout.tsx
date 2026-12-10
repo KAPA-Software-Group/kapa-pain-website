@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next"
-import { DM_Sans, Spectral, JetBrains_Mono } from "next/font/google"
+import {
+  DM_Sans,
+  JetBrains_Mono,
+  Newsreader,
+  Spectral,
+} from "next/font/google"
 import "./globals.css"
 import { RouteTransition } from "@/components/route-transition"
 import { ScrollHint } from "@/components/scroll-hint"
@@ -8,7 +13,8 @@ const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700", "800"],
   variable: "--font-sans",
-  display: "swap",
+  // Wait briefly for the real font instead of flashing a fallback first.
+  display: "block",
 })
 
 const spectral = Spectral({
@@ -19,6 +25,14 @@ const spectral = Spectral({
   display: "swap",
 })
 
+// Display serif for headings. Body and UI text use DM Sans (--font-sans).
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-display",
+  display: "block",
+})
+
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -27,7 +41,7 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Precision Pain Centre - Multidisciplinary Specialist Clinic",
+  title: "Precision Pain Centre | Multidisciplinary Specialist Clinic",
   description:
     "Evidence-based pain management delivered by a team of specialists across Brampton and Hamilton. Covered by OHIP when referred by your family physician.",
   keywords: [
@@ -55,7 +69,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${spectral.variable} ${jetbrainsMono.variable}`}
+      className={`${dmSans.variable} ${spectral.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
     >
       <body className="antialiased">
         <RouteTransition />

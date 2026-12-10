@@ -101,7 +101,7 @@ export default function ServicesPage() {
               <h1 className="inner-hero-title">Services</h1>
               <p className="inner-hero-copy procedure-hero-copy">
                 Precision Care Centre provides targeted, evidence-informed
-                services for chronic pain - from imaging-guided interventions to
+                services for chronic pain, from imaging-guided interventions to
                 ongoing medication oversight.
               </p>
               <div className="procedure-hero-actions">
