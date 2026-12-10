@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import Script from "next/script"
 import {
   DM_Sans,
   JetBrains_Mono,
@@ -41,7 +42,8 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Precision Pain Centre | Multidisciplinary Specialist Clinic",
+  metadataBase: new URL("https://precisioncare.ca"),
+  title: "Precision Care Centre | Multidisciplinary Specialist Clinic",
   description:
     "Evidence-based pain management delivered by a team of specialists across Brampton and Hamilton. Covered by OHIP when referred by your family physician.",
   keywords: [
@@ -53,6 +55,9 @@ export const metadata: Metadata = {
     "pain management",
     "multidisciplinary",
   ],
+  verification: {
+    google: "PN5GaB-_F5HfFncqxSUgUuAcwIl5EZ8mQQePjNRM4Ys",
+  },
 }
 
 export const viewport: Viewport = {
@@ -71,6 +76,20 @@ export default function RootLayout({
       lang="en"
       className={`${dmSans.variable} ${spectral.variable} ${jetbrainsMono.variable} ${newsreader.variable}`}
     >
+      <Script
+        async
+        strategy="beforeInteractive"
+        src="https://www.googletagmanager.com/gtag/js?id=G-RSJ8V9EVF7"
+      />
+      <Script id="google-tag" strategy="beforeInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+
+          gtag('config', 'G-RSJ8V9EVF7');
+        `}
+      </Script>
       <body className="antialiased">
         <RouteTransition />
         {children}
